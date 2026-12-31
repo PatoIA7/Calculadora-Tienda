@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">Calculadora Tienda</string>
+    <string name="mode_basic">Básica</string>
+    <string name="mode_scientific">Científica</string>
+    <string name="mode_converter">Convertidor</string>
+    <string name="add_concept">+ Concepto</string>
+    <string name="concept_placeholder">Ej. Pan, Leche…</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Oscuro</string>
+    <string name="theme_pure_black">Negro puro</string>
+    <string name="clear_history">Borrar historial</string>
+    <string name="no_concept_label">Sin concepto</string>
+    <string name="total_label">Total</string>
+    <string name="cd_more_options">Más opciones</string>
+    <string name="cd_toggle_history">Expandir historial</string>
+    <string name="cd_backspace">Borrar dígito</string>
+    <string name="cd_confirm_concept">Confirmar concepto</string>
+    <string name="cd_clear_concept">Quitar concepto</string>
+    <string name="cd_delete_entry">Eliminar registro</string>
+    <string name="cd_reuse_result">Usar resultado</string>
+</resources>
