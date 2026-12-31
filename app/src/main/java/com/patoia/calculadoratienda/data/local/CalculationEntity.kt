@@ -10,5 +10,6 @@ data class CalculationEntity(
     val expressionText: String,
     val resultText: String,
     val hasLabels: Boolean,
-    val timestampMillis: Long = System.currentTimeMillis()
+    val timestampMillis: Long = System.currentTimeMillis(),
+    val title: String? = null
 )

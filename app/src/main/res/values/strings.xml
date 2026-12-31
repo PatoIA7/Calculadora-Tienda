@@ -18,4 +18,24 @@
     <string name="cd_clear_concept">Quitar concepto</string>
     <string name="cd_delete_entry">Eliminar registro</string>
     <string name="cd_reuse_result">Usar resultado</string>
+    <string name="menu_history">Historial</string>
+    <string name="menu_settings">Ajustes</string>
+    <string name="settings_title">Ajustes</string>
+    <string name="settings_theme_label">Tema</string>
+    <string name="close">Cerrar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="save">Guardar</string>
+    <string name="delete">Eliminar</string>
+    <string name="history_title">Historial</string>
+    <string name="history_search_placeholder">Buscar título, concepto o monto…</string>
+    <string name="history_empty">No hay cálculos guardados</string>
+    <string name="history_no_results">Sin resultados para esta búsqueda</string>
+    <string name="clear_history_dialog_title">¿Borrar historial?</string>
+    <string name="clear_history_dialog_message">Se eliminarán todos los cálculos guardados. Esta acción no se puede deshacer.</string>
+    <string name="name_account_action">Nombrar cuenta</string>
+    <string name="name_account_dialog_title">Nombrar cuenta</string>
+    <string name="name_account_placeholder">Ej. Compras tienda</string>
+    <string name="cd_back">Volver</string>
+    <string name="cd_clear_search">Limpiar búsqueda</string>
+    <string name="cd_clear_history">Borrar historial</string>
 </resources>

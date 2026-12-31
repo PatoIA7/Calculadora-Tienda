@@ -15,12 +15,14 @@ class CalculationRepository(
     suspend fun saveCalculation(
         terms: List<ExpressionTerm>,
         expressionText: String,
-        resultText: String
-    ) {
+        resultText: String,
+        title: String? = null
+    ): Long {
         val entity = CalculationEntity(
             expressionText = expressionText,
             resultText = resultText,
-            hasLabels = terms.any { !it.label.isNullOrBlank() }
+            hasLabels = terms.any { !it.label.isNullOrBlank() },
+            title = title?.trim()?.takeIf { it.isNotEmpty() }
         )
         val termEntities = terms.mapIndexed { index, term ->
             CalculationTermEntity(
@@ -31,7 +33,12 @@ class CalculationRepository(
                 label = term.label?.trim()?.takeIf { it.isNotEmpty() }
             )
         }
-        dao.insertCalculationWithTerms(entity, termEntities)
+        return dao.insertCalculationWithTerms(entity, termEntities)
+    }
+
+    suspend fun updateCalculationTitle(id: Long, title: String?) {
+        val cleaned = title?.trim()?.takeIf { it.isNotEmpty() }
+        dao.updateCalculationTitle(id, cleaned)
     }
 
     suspend fun deleteCalculation(id: Long) {

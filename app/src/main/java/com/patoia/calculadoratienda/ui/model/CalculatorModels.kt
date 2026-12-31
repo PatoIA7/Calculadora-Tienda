@@ -38,8 +38,35 @@ data class CalculatorUiState(
     val history: List<CalculationWithTerms> = emptyList(),
     val expandedHistoryId: Long? = null,
     val isHistoryExpanded: Boolean = false,
+    val isHistoryScreenVisible: Boolean = false,
+    val historySearchQuery: String = "",
+    val isSettingsDialogVisible: Boolean = false,
+    val lastSavedCalculationId: Long? = null,
+    val lastSavedCalculationTitle: String? = null,
+    val showNameAccountPill: Boolean = false,
+    val isNameAccountDialogVisible: Boolean = false,
+    val accountNameDraft: String = "",
     val themeMode: AppThemeMode = AppThemeMode.PURE_BLACK
 ) {
+    /**
+     * Calculations filtered in real time by title, concept labels, expression text, or amounts/totals.
+     */
+    val filteredHistory: List<CalculationWithTerms>
+        get() {
+            val query = historySearchQuery.trim()
+            if (query.isEmpty()) return history
+            val normalizedQuery = query.lowercase()
+            return history.filter { entry ->
+                val calc = entry.calculation
+                (calc.title?.lowercase()?.contains(normalizedQuery) == true) ||
+                    calc.expressionText.lowercase().contains(normalizedQuery) ||
+                    calc.resultText.lowercase().contains(normalizedQuery) ||
+                    entry.terms.any { term ->
+                        (term.label?.lowercase()?.contains(normalizedQuery) == true) ||
+                            term.valueText.lowercase().contains(normalizedQuery)
+                    }
+            }
+        }
     /**
      * All terms currently visible in the active expression display,
      * including the in-progress number entry if present.

@@ -12,15 +12,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.CloseFullscreen
-import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,16 +39,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.patoia.calculadoratienda.R
-import com.patoia.calculadoratienda.ui.theme.AppThemeMode
 
 @Composable
 fun CalculatorTopBar(
-    currentThemeMode: AppThemeMode,
     isHistoryExpanded: Boolean,
-    hasHistory: Boolean,
     onToggleHistoryExpanded: () -> Unit,
-    onThemeModeSelected: (AppThemeMode) -> Unit,
-    onClearHistory: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -126,58 +123,54 @@ fun CalculatorTopBar(
             DropdownMenu(
                 expanded = menuExpanded,
                 onDismissRequest = { menuExpanded = false },
-                containerColor = MaterialTheme.colorScheme.surfaceContainer
+                shape = RoundedCornerShape(20.dp),
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                tonalElevation = 2.dp
             ) {
-                ThemeMenuItem(
-                    label = stringResource(R.string.theme_light),
-                    selected = currentThemeMode == AppThemeMode.LIGHT,
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = stringResource(R.string.menu_history),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.History,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    },
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
                     onClick = {
-                        onThemeModeSelected(AppThemeMode.LIGHT)
                         menuExpanded = false
+                        onOpenHistory()
                     }
                 )
-                ThemeMenuItem(
-                    label = stringResource(R.string.theme_dark),
-                    selected = currentThemeMode == AppThemeMode.DARK,
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = stringResource(R.string.menu_settings),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Settings,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    },
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
                     onClick = {
-                        onThemeModeSelected(AppThemeMode.DARK)
                         menuExpanded = false
+                        onOpenSettings()
                     }
                 )
-                ThemeMenuItem(
-                    label = stringResource(R.string.theme_pure_black),
-                    selected = currentThemeMode == AppThemeMode.PURE_BLACK,
-                    onClick = {
-                        onThemeModeSelected(AppThemeMode.PURE_BLACK)
-                        menuExpanded = false
-                    }
-                )
-
-                if (hasHistory) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 4.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = stringResource(R.string.clear_history),
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.DeleteOutline,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error
-                            )
-                        },
-                        onClick = {
-                            onClearHistory()
-                            menuExpanded = false
-                        }
-                    )
-                }
             }
         }
     }
@@ -215,32 +208,4 @@ private fun ModePillItem(
             maxLines = 1
         )
     }
-}
-
-@Composable
-private fun ThemeMenuItem(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    DropdownMenuItem(
-        text = {
-            Text(
-                text = label,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        },
-        trailingIcon = if (selected) {
-            {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
-        } else {
-            null
-        },
-        onClick = onClick
-    )
 }

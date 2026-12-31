@@ -22,11 +22,15 @@ interface CalculationDao {
     suspend fun insertCalculationWithTerms(
         calculation: CalculationEntity,
         terms: List<CalculationTermEntity>
-    ) {
+    ): Long {
         val calcId = insertCalculation(calculation)
         val termsWithId = terms.map { it.copy(calculationId = calcId) }
         insertTerms(termsWithId)
+        return calcId
     }
+
+    @Query("UPDATE calculations SET title = :title WHERE id = :id")
+    suspend fun updateCalculationTitle(id: Long, title: String?)
 
     @Query("DELETE FROM calculations WHERE id = :id")
     suspend fun deleteCalculation(id: Long)

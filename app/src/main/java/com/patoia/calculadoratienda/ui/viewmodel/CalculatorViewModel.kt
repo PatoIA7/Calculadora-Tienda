@@ -44,10 +44,18 @@ class CalculatorViewModel(
                     pendingOperator = null,
                     currentInput = "",
                     justEvaluated = false,
-                    errorMessage = null
+                    errorMessage = null,
+                    showNameAccountPill = false,
+                    lastSavedCalculationId = null,
+                    lastSavedCalculationTitle = null,
+                    isNameAccountDialogVisible = false,
+                    accountNameDraft = ""
                 )
             } else {
-                state.copy(errorMessage = null)
+                state.copy(
+                    errorMessage = null,
+                    showNameAccountPill = false
+                )
             }
 
             val current = baseState.currentInput
@@ -72,10 +80,18 @@ class CalculatorViewModel(
                     pendingOperator = null,
                     currentInput = "",
                     justEvaluated = false,
-                    errorMessage = null
+                    errorMessage = null,
+                    showNameAccountPill = false,
+                    lastSavedCalculationId = null,
+                    lastSavedCalculationTitle = null,
+                    isNameAccountDialogVisible = false,
+                    accountNameDraft = ""
                 )
             } else {
-                state.copy(errorMessage = null)
+                state.copy(
+                    errorMessage = null,
+                    showNameAccountPill = false
+                )
             }
 
             val current = baseState.currentInput
@@ -90,9 +106,20 @@ class CalculatorViewModel(
     fun onOperatorPressed(operator: Operator) {
         _uiState.update { state ->
             val working = if (state.justEvaluated) {
-                state.copy(justEvaluated = false, errorMessage = null)
+                state.copy(
+                    justEvaluated = false,
+                    errorMessage = null,
+                    showNameAccountPill = false,
+                    lastSavedCalculationId = null,
+                    lastSavedCalculationTitle = null,
+                    isNameAccountDialogVisible = false,
+                    accountNameDraft = ""
+                )
             } else {
-                state.copy(errorMessage = null)
+                state.copy(
+                    errorMessage = null,
+                    showNameAccountPill = false
+                )
             }
 
             val next = if (working.currentInput.isNotEmpty() && working.currentInput != ".") {
@@ -123,7 +150,14 @@ class CalculatorViewModel(
         _uiState.update { state ->
             if (state.currentInput.isEmpty()) return@update state
             val converted = ExpressionEvaluator.applyPercent(state.currentInput)
-            recalculate(state.copy(currentInput = converted, justEvaluated = false, errorMessage = null))
+            recalculate(
+                state.copy(
+                    currentInput = converted,
+                    justEvaluated = false,
+                    errorMessage = null,
+                    showNameAccountPill = false
+                )
+            )
         }
     }
 
@@ -139,7 +173,12 @@ class CalculatorViewModel(
                     conceptDraft = "",
                     liveResult = "0",
                     errorMessage = null,
-                    justEvaluated = false
+                    justEvaluated = false,
+                    showNameAccountPill = false,
+                    lastSavedCalculationId = null,
+                    lastSavedCalculationTitle = null,
+                    isNameAccountDialogVisible = false,
+                    accountNameDraft = ""
                 )
             }
 
@@ -169,7 +208,7 @@ class CalculatorViewModel(
                 }
                 else -> state
             }
-            recalculate(next.copy(errorMessage = null))
+            recalculate(next.copy(errorMessage = null, showNameAccountPill = false))
         }
     }
 
@@ -184,7 +223,12 @@ class CalculatorViewModel(
                 conceptDraft = "",
                 liveResult = "0",
                 errorMessage = null,
-                justEvaluated = false
+                justEvaluated = false,
+                showNameAccountPill = false,
+                lastSavedCalculationId = null,
+                lastSavedCalculationTitle = null,
+                isNameAccountDialogVisible = false,
+                accountNameDraft = ""
             )
         }
     }
@@ -199,14 +243,6 @@ class CalculatorViewModel(
                 val expressionText = buildExpressionString(finalTerms)
                 val resultText = result.formatted
 
-                viewModelScope.launch {
-                    repository.saveCalculation(
-                        terms = finalTerms,
-                        expressionText = expressionText,
-                        resultText = resultText
-                    )
-                }
-
                 _uiState.update { state ->
                     state.copy(
                         committedTerms = emptyList(),
@@ -217,8 +253,28 @@ class CalculatorViewModel(
                         conceptDraft = "",
                         liveResult = resultText,
                         errorMessage = null,
-                        justEvaluated = true
+                        justEvaluated = true,
+                        showNameAccountPill = true,
+                        lastSavedCalculationId = null,
+                        lastSavedCalculationTitle = null,
+                        isNameAccountDialogVisible = false,
+                        accountNameDraft = ""
                     )
+                }
+
+                viewModelScope.launch {
+                    val savedId = repository.saveCalculation(
+                        terms = finalTerms,
+                        expressionText = expressionText,
+                        resultText = resultText
+                    )
+                    _uiState.update { state ->
+                        if (state.justEvaluated && state.showNameAccountPill && state.lastSavedCalculationId == null) {
+                            state.copy(lastSavedCalculationId = savedId)
+                        } else {
+                            state
+                        }
+                    }
                 }
             }
             is EvaluationResult.Error -> {
@@ -232,7 +288,8 @@ class CalculatorViewModel(
         _uiState.update { state ->
             state.copy(
                 isConceptInputVisible = true,
-                conceptDraft = state.activeConceptLabel.orEmpty()
+                conceptDraft = state.activeConceptLabel.orEmpty(),
+                showNameAccountPill = false
             )
         }
     }
@@ -283,6 +340,124 @@ class CalculatorViewModel(
         _uiState.update { it.copy(isHistoryExpanded = !it.isHistoryExpanded) }
     }
 
+    fun onOpenHistoryScreen() {
+        _uiState.update { it.copy(isHistoryScreenVisible = true) }
+    }
+
+    fun onCloseHistoryScreen() {
+        _uiState.update {
+            it.copy(
+                isHistoryScreenVisible = false,
+                historySearchQuery = ""
+            )
+        }
+    }
+
+    fun onHistorySearchQueryChanged(query: String) {
+        _uiState.update { it.copy(historySearchQuery = query) }
+    }
+
+    fun onOpenSettingsDialog() {
+        _uiState.update { it.copy(isSettingsDialogVisible = true) }
+    }
+
+    fun onDismissSettingsDialog() {
+        _uiState.update { it.copy(isSettingsDialogVisible = false) }
+    }
+
+    fun onOpenNameAccountDialog() {
+        _uiState.update { state ->
+            state.copy(
+                isNameAccountDialogVisible = true,
+                accountNameDraft = state.lastSavedCalculationTitle.orEmpty()
+            )
+        }
+    }
+
+    fun onAccountNameDraftChanged(draft: String) {
+        _uiState.update { it.copy(accountNameDraft = draft.take(60)) }
+    }
+
+    fun onConfirmAccountName() {
+        val currentState = _uiState.value
+        val calcId = currentState.lastSavedCalculationId ?: return
+        val cleaned = currentState.accountNameDraft.trim().takeIf { it.isNotEmpty() }
+
+        viewModelScope.launch {
+            repository.updateCalculationTitle(calcId, cleaned)
+        }
+
+        _uiState.update { state ->
+            state.copy(
+                lastSavedCalculationTitle = cleaned,
+                isNameAccountDialogVisible = false,
+                accountNameDraft = cleaned.orEmpty()
+            )
+        }
+    }
+
+    fun onDismissNameAccountDialog() {
+        _uiState.update { state ->
+            state.copy(
+                isNameAccountDialogVisible = false,
+                accountNameDraft = state.lastSavedCalculationTitle.orEmpty()
+            )
+        }
+    }
+
+    fun onLoadCalculation(entry: CalculationWithTerms) {
+        val ordered = entry.orderedTerms
+        _uiState.update { state ->
+            val nextState = if (ordered.isNotEmpty()) {
+                val terms = ordered.mapIndexed { index, term ->
+                    ExpressionTerm(
+                        operator = if (index == 0) null else Operator.fromSymbol(term.operatorSymbol),
+                        valueText = term.valueText,
+                        label = term.label?.trim()?.takeIf { it.isNotEmpty() }
+                    )
+                }
+                val last = terms.last()
+                val preceding = terms.dropLast(1)
+                state.copy(
+                    committedTerms = preceding,
+                    pendingOperator = last.operator,
+                    currentInput = last.valueText,
+                    activeConceptLabel = last.label,
+                    isConceptInputVisible = false,
+                    conceptDraft = last.label.orEmpty(),
+                    justEvaluated = false,
+                    errorMessage = null,
+                    isHistoryScreenVisible = false,
+                    historySearchQuery = "",
+                    showNameAccountPill = false,
+                    lastSavedCalculationId = null,
+                    lastSavedCalculationTitle = null,
+                    isNameAccountDialogVisible = false,
+                    accountNameDraft = ""
+                )
+            } else {
+                state.copy(
+                    committedTerms = emptyList(),
+                    pendingOperator = null,
+                    currentInput = entry.calculation.resultText,
+                    activeConceptLabel = null,
+                    isConceptInputVisible = false,
+                    conceptDraft = "",
+                    justEvaluated = false,
+                    errorMessage = null,
+                    isHistoryScreenVisible = false,
+                    historySearchQuery = "",
+                    showNameAccountPill = false,
+                    lastSavedCalculationId = null,
+                    lastSavedCalculationTitle = null,
+                    isNameAccountDialogVisible = false,
+                    accountNameDraft = ""
+                )
+            }
+            recalculate(nextState)
+        }
+    }
+
     fun onReuseHistoryResult(entry: CalculationWithTerms) {
         _uiState.update { state ->
             recalculate(
@@ -294,7 +469,12 @@ class CalculatorViewModel(
                     isConceptInputVisible = false,
                     conceptDraft = "",
                     justEvaluated = false,
-                    errorMessage = null
+                    errorMessage = null,
+                    showNameAccountPill = false,
+                    lastSavedCalculationId = null,
+                    lastSavedCalculationTitle = null,
+                    isNameAccountDialogVisible = false,
+                    accountNameDraft = ""
                 )
             )
         }
@@ -305,11 +485,12 @@ class CalculatorViewModel(
             repository.deleteCalculation(id)
         }
         _uiState.update { state ->
-            if (state.expandedHistoryId == id) {
-                state.copy(expandedHistoryId = null)
-            } else {
-                state
-            }
+            state.copy(
+                expandedHistoryId = if (state.expandedHistoryId == id) null else state.expandedHistoryId,
+                showNameAccountPill = if (state.lastSavedCalculationId == id) false else state.showNameAccountPill,
+                lastSavedCalculationId = if (state.lastSavedCalculationId == id) null else state.lastSavedCalculationId,
+                lastSavedCalculationTitle = if (state.lastSavedCalculationId == id) null else state.lastSavedCalculationTitle
+            )
         }
     }
 
@@ -317,7 +498,17 @@ class CalculatorViewModel(
         viewModelScope.launch {
             repository.clearHistory()
         }
-        _uiState.update { it.copy(expandedHistoryId = null) }
+        _uiState.update {
+            it.copy(
+                expandedHistoryId = null,
+                historySearchQuery = "",
+                showNameAccountPill = false,
+                lastSavedCalculationId = null,
+                lastSavedCalculationTitle = null,
+                isNameAccountDialogVisible = false,
+                accountNameDraft = ""
+            )
+        }
     }
 
     fun onThemeModeSelected(mode: AppThemeMode) {
