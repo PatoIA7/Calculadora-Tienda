@@ -190,6 +190,21 @@ fun DisplaySection(
             textAlign = TextAlign.End,
             modifier = Modifier.fillMaxWidth()
         )
+
+        if (state.errorMessage == null && !state.percentCaption.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = state.percentCaption,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.Medium
+                ),
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     }
 }
 

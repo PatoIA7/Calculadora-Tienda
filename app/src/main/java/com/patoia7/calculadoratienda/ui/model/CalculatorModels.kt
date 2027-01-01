@@ -25,7 +25,21 @@ data class ExpressionTerm(
         get() = !label.isNullOrBlank()
 }
 
+enum class CalculatorMode {
+    BASIC,
+    PROFIT_MARGIN
+}
+
+data class ProfitMarginState(
+    val costInput: String = "",
+    val unitsInput: String = "1",
+    val percentInput: String = "10",
+    val conceptInput: String = ""
+)
+
 data class CalculatorUiState(
+    val activeMode: CalculatorMode = CalculatorMode.BASIC,
+    val profitMarginState: ProfitMarginState = ProfitMarginState(),
     val terms: List<ExpressionTerm> = emptyList(),
     val cursorTermIndex: Int = 0,
     val cursorCharOffset: Int = 0,
@@ -33,6 +47,7 @@ data class CalculatorUiState(
     val editingConceptTermIndex: Int? = null,
     val conceptDraft: String = "",
     val liveResult: String = "0",
+    val percentCaption: String? = null,
     val errorMessage: String? = null,
     val justEvaluated: Boolean = false,
     val history: List<CalculationWithTerms> = emptyList(),

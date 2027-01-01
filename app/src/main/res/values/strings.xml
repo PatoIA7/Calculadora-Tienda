@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Calculadora Tienda</string>
     <string name="mode_basic">Básica</string>
-    <string name="mode_scientific">Científica</string>
+    <string name="mode_scientific">Ganancia %</string>
     <string name="mode_converter">Convertidor</string>
     <string name="add_concept">+ Concepto</string>
     <string name="concept_placeholder">Ej. Pan, Leche…</string>
@@ -43,4 +43,33 @@
     <string name="concept_for_amount">Para el monto: %1$s</string>
     <string name="remove_concept">Quitar</string>
     <string name="tap_label_hint">+</string>
+
+    <!-- Porcentaje de ganancia -->
+    <string name="profit_title">Porcentaje de ganancia</string>
+    <string name="profit_subtitle">Calcula precios de venta, costo por unidad y descuentos al instante.</string>
+    <string name="profit_cost_label">Costo / Precio total</string>
+    <string name="profit_cost_placeholder">Ej. 8.75</string>
+    <string name="profit_units_label">Unidades</string>
+    <string name="profit_percent_label">Porcentaje (%)</string>
+    <string name="profit_concept_label">Concepto opcional (para enviar a Básica)</string>
+    <string name="profit_concept_placeholder">Ej. Paquete dulces, soda…</string>
+    <string name="profit_empty_hint">Ingresa un costo mayor a 0 para ver el desglose en tiempo real.</string>
+    <string name="profit_card_unit_title">Por Unidad (%1$d uds.)</string>
+    <string name="profit_unit_cost">Costo unitario</string>
+    <string name="profit_unit_sale">Precio de venta (+%1$s%%)</string>
+    <string name="profit_unit_cash_suggestion">Sugerido efectivo (redondeado a $0.05)</string>
+    <string name="profit_unit_profit">Ganancia por unidad</string>
+    <string name="profit_card_total_title">Total del Paquete / Compra</string>
+    <string name="profit_total_gain">Ganancia total (+%1$s%%)</string>
+    <string name="profit_total_sale">Total con ganancia</string>
+    <string name="profit_card_discount_title">Modo Descuento (-%1$s%%)</string>
+    <string name="profit_discount_applied">Descuento aplicado (-%1$s%%)</string>
+    <string name="profit_discount_total">Total rebajado</string>
+    <string name="profit_discount_unit">Precio unitario con descuento</string>
+    <string name="profit_send_unit">Usar $%1$s</string>
+    <string name="profit_send_suggested">Usar $%1$s</string>
+    <string name="profit_send_total">Enviar total a Básica</string>
+    <string name="profit_send_discounted">Enviar rebajado</string>
+    <string name="profit_send_unit_to_basic">A Básica</string>
+    <string name="profit_clear">Limpiar</string>
 </resources>

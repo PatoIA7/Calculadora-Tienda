@@ -8,6 +8,7 @@ import com.patoia7.calculadoratienda.data.local.ThemePreferences
 import com.patoia7.calculadoratienda.data.repository.CalculationRepository
 import com.patoia7.calculadoratienda.ui.calculator.EvaluationResult
 import com.patoia7.calculadoratienda.ui.calculator.ExpressionEvaluator
+import com.patoia7.calculadoratienda.ui.model.CalculatorMode
 import com.patoia7.calculadoratienda.ui.model.CalculatorUiState
 import com.patoia7.calculadoratienda.ui.model.ExpressionTerm
 import com.patoia7.calculadoratienda.ui.model.Operator
@@ -77,6 +78,9 @@ class CalculatorViewModel(
             val term = baseState.terms[idx]
             val current = term.valueText
             val offset = baseState.cursorCharOffset.coerceIn(0, current.length)
+            if (current.endsWith("%") && offset == current.length) {
+                return@update baseState
+            }
 
             val (updated, newOffset) = when {
                 current == "0" && offset == 1 -> {
@@ -134,6 +138,9 @@ class CalculatorViewModel(
             }
 
             val offset = baseState.cursorCharOffset.coerceIn(0, current.length)
+            if (current.endsWith("%") && offset == current.length) {
+                return@update baseState
+            }
             val (updated, newOffset) = when {
                 current.isEmpty() -> "0." to 2
                 offset == 0 -> "0.$current" to 2
@@ -263,17 +270,21 @@ class CalculatorViewModel(
         _uiState.update { state ->
             val idx = state.cursorTermIndex
             val term = state.terms.getOrNull(idx) ?: return@update state
-            if (term.valueText.isEmpty()) return@update state
+            val raw = term.valueText
+            if (raw.isEmpty() || raw == "." || raw == "-") return@update state
+            if (raw.endsWith("%")) return@update state
 
-            val converted = ExpressionEvaluator.applyPercent(term.valueText)
+            val updatedValue = normalizeNumberText(raw) + "%"
+            if (updatedValue.length > 16) return@update state
+
             val updatedTerms = state.terms.toMutableList().apply {
-                this[idx] = term.copy(valueText = converted)
+                this[idx] = term.copy(valueText = updatedValue)
             }
             recalculate(
                 state.copy(
                     terms = updatedTerms,
                     cursorTermIndex = idx,
-                    cursorCharOffset = converted.length,
+                    cursorCharOffset = updatedValue.length,
                     justEvaluated = false,
                     errorMessage = null,
                     showNameAccountPill = false
@@ -372,6 +383,7 @@ class CalculatorViewModel(
                         editingConceptTermIndex = null,
                         conceptDraft = "",
                         liveResult = resultText,
+                        percentCaption = result.percentCaption,
                         errorMessage = null,
                         justEvaluated = true,
                         showNameAccountPill = true,
@@ -398,7 +410,13 @@ class CalculatorViewModel(
                 }
             }
             is EvaluationResult.Error -> {
-                _uiState.update { it.copy(errorMessage = result.message, liveResult = result.message) }
+                _uiState.update {
+                    it.copy(
+                        errorMessage = result.message,
+                        liveResult = result.message,
+                        percentCaption = null
+                    )
+                }
             }
             EvaluationResult.Empty -> Unit
         }
@@ -692,12 +710,133 @@ class CalculatorViewModel(
         _uiState.update { it.copy(themeMode = mode) }
     }
 
+    fun onModeSelected(mode: CalculatorMode) {
+        _uiState.update { it.copy(activeMode = mode) }
+    }
+
+    fun onProfitCostChanged(value: String) {
+        val sanitized = sanitizeDecimalInput(value)
+        _uiState.update { state ->
+            state.copy(
+                profitMarginState = state.profitMarginState.copy(costInput = sanitized)
+            )
+        }
+    }
+
+    fun onProfitUnitsChanged(value: String) {
+        val sanitized = value.filter { it.isDigit() }.take(6)
+        _uiState.update { state ->
+            state.copy(
+                profitMarginState = state.profitMarginState.copy(unitsInput = sanitized)
+            )
+        }
+    }
+
+    fun onProfitPercentChanged(value: String) {
+        val sanitized = sanitizeDecimalInput(value, maxLength = 7)
+        _uiState.update { state ->
+            state.copy(
+                profitMarginState = state.profitMarginState.copy(percentInput = sanitized)
+            )
+        }
+    }
+
+    fun onProfitConceptChanged(value: String) {
+        _uiState.update { state ->
+            state.copy(
+                profitMarginState = state.profitMarginState.copy(conceptInput = value.take(32))
+            )
+        }
+    }
+
+    fun onClearProfitMargin() {
+        _uiState.update { state ->
+            state.copy(
+                profitMarginState = state.profitMarginState.copy(
+                    costInput = "",
+                    unitsInput = "1",
+                    percentInput = "10",
+                    conceptInput = ""
+                )
+            )
+        }
+    }
+
+    fun onSendProfitAmountToBasic(amountText: String, label: String?) {
+        val cleanedAmount = amountText.trim().takeIf { it.isNotEmpty() } ?: return
+        val cleanedLabel = label?.trim()?.takeIf { it.isNotEmpty() }
+
+        _uiState.update { state ->
+            val updatedTerms = if (state.terms.isEmpty() || state.justEvaluated) {
+                listOf(
+                    ExpressionTerm(
+                        operator = null,
+                        valueText = cleanedAmount,
+                        label = cleanedLabel
+                    )
+                )
+            } else {
+                val mutable = state.terms.toMutableList()
+                val last = mutable.last()
+                if (last.valueText.isEmpty()) {
+                    mutable[mutable.lastIndex] = last.copy(
+                        valueText = cleanedAmount,
+                        label = cleanedLabel ?: last.label
+                    )
+                } else {
+                    mutable.add(
+                        ExpressionTerm(
+                            operator = Operator.ADD,
+                            valueText = cleanedAmount,
+                            label = cleanedLabel
+                        )
+                    )
+                }
+                mutable
+            }
+
+            val lastIdx = updatedTerms.lastIndex
+            recalculate(
+                state.copy(
+                    activeMode = CalculatorMode.BASIC,
+                    terms = updatedTerms,
+                    cursorTermIndex = lastIdx,
+                    cursorCharOffset = updatedTerms[lastIdx].valueText.length,
+                    justEvaluated = false,
+                    errorMessage = null,
+                    showNameAccountPill = false,
+                    lastSavedCalculationId = null,
+                    lastSavedCalculationTitle = null,
+                    isNameAccountDialogVisible = false,
+                    accountNameDraft = ""
+                )
+            )
+        }
+    }
+
+    private fun sanitizeDecimalInput(raw: String, maxLength: Int = 12): String {
+        val normalized = raw.replace(',', '.')
+        val result = StringBuilder()
+        var hasDot = false
+        for (ch in normalized) {
+            if (ch.isDigit()) {
+                result.append(ch)
+            } else if (ch == '.' && !hasDot) {
+                result.append(ch)
+                hasDot = true
+            }
+            if (result.length >= maxLength) break
+        }
+        return result.toString()
+    }
+
     private fun resetIfJustEvaluated(state: CalculatorUiState): CalculatorUiState {
         return if (state.justEvaluated) {
             state.copy(
                 terms = emptyList(),
                 cursorTermIndex = 0,
                 cursorCharOffset = 0,
+                percentCaption = null,
                 justEvaluated = false,
                 errorMessage = null,
                 showNameAccountPill = false,
@@ -723,6 +862,7 @@ class CalculatorViewModel(
             editingConceptTermIndex = null,
             conceptDraft = "",
             liveResult = "0",
+            percentCaption = null,
             errorMessage = null,
             justEvaluated = false,
             showNameAccountPill = false,
@@ -787,12 +927,24 @@ class CalculatorViewModel(
             )
         }
         if (evaluable.isEmpty()) {
-            return state.copy(liveResult = "0", errorMessage = null)
+            return state.copy(liveResult = "0", percentCaption = null, errorMessage = null)
         }
         return when (val result = ExpressionEvaluator.evaluate(evaluable)) {
-            is EvaluationResult.Success -> state.copy(liveResult = result.formatted, errorMessage = null)
-            is EvaluationResult.Error -> state.copy(liveResult = result.message, errorMessage = result.message)
-            EvaluationResult.Empty -> state.copy(liveResult = "0", errorMessage = null)
+            is EvaluationResult.Success -> state.copy(
+                liveResult = result.formatted,
+                percentCaption = result.percentCaption,
+                errorMessage = null
+            )
+            is EvaluationResult.Error -> state.copy(
+                liveResult = result.message,
+                percentCaption = null,
+                errorMessage = result.message
+            )
+            EvaluationResult.Empty -> state.copy(
+                liveResult = "0",
+                percentCaption = null,
+                errorMessage = null
+            )
         }
     }
 

@@ -78,4 +78,86 @@ class ExpressionEvaluatorTest {
         assertTrue(result is EvaluationResult.Success)
         assertEquals("4.4", (result as EvaluationResult.Success).formatted)
     }
+
+    @Test
+    fun evaluatesCommercialPercentMultiply() {
+        val terms = listOf(
+            ExpressionTerm(operator = null, valueText = "8.75"),
+            ExpressionTerm(operator = Operator.MULTIPLY, valueText = "10%")
+        )
+        val result = ExpressionEvaluator.evaluate(terms)
+        assertTrue(result is EvaluationResult.Success)
+        val success = result as EvaluationResult.Success
+        assertEquals("0.875", success.formatted)
+        assertEquals(null, success.percentCaption)
+    }
+
+    @Test
+    fun evaluatesCommercialPercentAddWithCaption() {
+        val terms = listOf(
+            ExpressionTerm(operator = null, valueText = "8.75"),
+            ExpressionTerm(operator = Operator.ADD, valueText = "10%")
+        )
+        val result = ExpressionEvaluator.evaluate(terms)
+        assertTrue(result is EvaluationResult.Success)
+        val success = result as EvaluationResult.Success
+        assertEquals("9.625", success.formatted)
+        assertEquals("+10% = 0.875", success.percentCaption)
+    }
+
+    @Test
+    fun evaluatesCommercialPercentSubtractWithCaption() {
+        val terms = listOf(
+            ExpressionTerm(operator = null, valueText = "8.75"),
+            ExpressionTerm(operator = Operator.SUBTRACT, valueText = "10%")
+        )
+        val result = ExpressionEvaluator.evaluate(terms)
+        assertTrue(result is EvaluationResult.Success)
+        val success = result as EvaluationResult.Success
+        assertEquals("7.875", success.formatted)
+        assertEquals("-10% = 0.875", success.percentCaption)
+    }
+
+    @Test
+    fun evaluatesChainedAdditionBeforePercent() {
+        val terms = listOf(
+            ExpressionTerm(operator = null, valueText = "5"),
+            ExpressionTerm(operator = Operator.ADD, valueText = "3.75"),
+            ExpressionTerm(operator = Operator.ADD, valueText = "10%")
+        )
+        val result = ExpressionEvaluator.evaluate(terms)
+        assertTrue(result is EvaluationResult.Success)
+        val success = result as EvaluationResult.Success
+        assertEquals("9.625", success.formatted)
+        assertEquals("+10% = 0.875", success.percentCaption)
+    }
+
+    @Test
+    fun evaluatesStandalonePercentAndDividePercent() {
+        val standalone = ExpressionEvaluator.evaluate(
+            listOf(ExpressionTerm(operator = null, valueText = "15%"))
+        )
+        assertTrue(standalone is EvaluationResult.Success)
+        assertEquals("0.15", (standalone as EvaluationResult.Success).formatted)
+
+        val divide = ExpressionEvaluator.evaluate(
+            listOf(
+                ExpressionTerm(operator = null, valueText = "10"),
+                ExpressionTerm(operator = Operator.DIVIDE, valueText = "50%")
+            )
+        )
+        assertTrue(divide is EvaluationResult.Success)
+        assertEquals("20", (divide as EvaluationResult.Success).formatted)
+    }
+
+    @Test
+    fun returnsErrorOnDivideByZeroPercent() {
+        val result = ExpressionEvaluator.evaluate(
+            listOf(
+                ExpressionTerm(operator = null, valueText = "10"),
+                ExpressionTerm(operator = Operator.DIVIDE, valueText = "0%")
+            )
+        )
+        assertTrue(result is EvaluationResult.Error)
+    }
 }

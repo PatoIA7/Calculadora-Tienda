@@ -43,6 +43,7 @@ import com.patoia7.calculadoratienda.ui.components.DisplaySection
 import com.patoia7.calculadoratienda.ui.components.KeypadGrid
 import com.patoia7.calculadoratienda.ui.components.NameAccountDialog
 import com.patoia7.calculadoratienda.ui.components.SettingsDialog
+import com.patoia7.calculadoratienda.ui.model.CalculatorMode
 import com.patoia7.calculadoratienda.ui.viewmodel.CalculatorViewModel
 
 @Composable
@@ -110,102 +111,117 @@ fun CalculatorScreen(
                 .padding(innerPadding)
         ) {
             CalculatorTopBar(
+                activeMode = state.activeMode,
+                onModeSelected = viewModel::onModeSelected,
                 isHistoryExpanded = false,
                 onToggleHistoryExpanded = viewModel::onOpenHistoryScreen,
                 onOpenHistory = viewModel::onOpenHistoryScreen,
                 onOpenSettings = viewModel::onOpenSettingsDialog
             )
 
-            AnimatedVisibility(
-                visible = state.showNameAccountPill,
-                enter = fadeIn(),
-                exit = fadeOut()
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 2.dp),
-                    contentAlignment = Alignment.Center
+            if (state.activeMode == CalculatorMode.PROFIT_MARGIN) {
+                ProfitMarginScreen(
+                    state = state.profitMarginState,
+                    onCostChanged = viewModel::onProfitCostChanged,
+                    onUnitsChanged = viewModel::onProfitUnitsChanged,
+                    onPercentChanged = viewModel::onProfitPercentChanged,
+                    onConceptChanged = viewModel::onProfitConceptChanged,
+                    onClearInputs = viewModel::onClearProfitMargin,
+                    onSendToBasic = viewModel::onSendProfitAmountToBasic,
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                AnimatedVisibility(
+                    visible = state.showNameAccountPill,
+                    enter = fadeIn(),
+                    exit = fadeOut()
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = if (!state.lastSavedCalculationTitle.isNullOrBlank()) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerLow
-                        },
+                    Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .clickable(
-                                enabled = state.lastSavedCalculationId != null,
-                                onClick = viewModel::onOpenNameAccountDialog
-                            )
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 2.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = if (!state.lastSavedCalculationTitle.isNullOrBlank()) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                            },
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .clickable(
+                                    enabled = state.lastSavedCalculationId != null,
+                                    onClick = viewModel::onOpenNameAccountDialog
+                                )
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Edit,
-                                contentDescription = null,
-                                tint = if (!state.lastSavedCalculationTitle.isNullOrBlank()) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.primary
-                                },
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = state.lastSavedCalculationTitle
-                                    ?: stringResource(R.string.name_account_action),
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = FontWeight.Medium
-                                ),
-                                color = if (!state.lastSavedCalculationTitle.isNullOrBlank()) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Edit,
+                                    contentDescription = null,
+                                    tint = if (!state.lastSavedCalculationTitle.isNullOrBlank()) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.primary
+                                    },
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = state.lastSavedCalculationTitle
+                                        ?: stringResource(R.string.name_account_action),
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    color = if (!state.lastSavedCalculationTitle.isNullOrBlank()) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                DisplaySection(
+                    state = state,
+                    onCursorMoved = viewModel::onCursorMoved,
+                    onEditConceptForTerm = viewModel::onOpenConceptDialogForTerm
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                ConceptTagPill(
+                    activeConceptLabel = state.activeConceptLabel,
+                    onOpenConceptInput = viewModel::onOpenConceptInput,
+                    onClearActiveConcept = viewModel::onClearActiveConcept
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                KeypadGrid(
+                    onDigit = viewModel::onDigitPressed,
+                    onDecimal = viewModel::onDecimalPressed,
+                    onOperator = viewModel::onOperatorPressed,
+                    onPercent = viewModel::onPercentPressed,
+                    onBackspace = viewModel::onBackspacePressed,
+                    onClear = viewModel::onClearPressed,
+                    onEquals = viewModel::onEqualsPressed
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
             }
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            DisplaySection(
-                state = state,
-                onCursorMoved = viewModel::onCursorMoved,
-                onEditConceptForTerm = viewModel::onOpenConceptDialogForTerm
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            ConceptTagPill(
-                activeConceptLabel = state.activeConceptLabel,
-                onOpenConceptInput = viewModel::onOpenConceptInput,
-                onClearActiveConcept = viewModel::onClearActiveConcept
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            KeypadGrid(
-                onDigit = viewModel::onDigitPressed,
-                onDecimal = viewModel::onDecimalPressed,
-                onOperator = viewModel::onOperatorPressed,
-                onPercent = viewModel::onPercentPressed,
-                onBackspace = viewModel::onBackspacePressed,
-                onClear = viewModel::onClearPressed,
-                onEquals = viewModel::onEqualsPressed
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }

@@ -39,9 +39,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.patoia7.calculadoratienda.R
+import com.patoia7.calculadoratienda.ui.model.CalculatorMode
 
 @Composable
 fun CalculatorTopBar(
+    activeMode: CalculatorMode,
+    onModeSelected: (CalculatorMode) -> Unit,
     isHistoryExpanded: Boolean,
     onToggleHistoryExpanded: () -> Unit,
     onOpenHistory: () -> Unit,
@@ -86,14 +89,14 @@ fun CalculatorTopBar(
             ) {
                 ModePillItem(
                     label = stringResource(R.string.mode_basic),
-                    selected = true,
-                    onClick = {}
+                    selected = activeMode == CalculatorMode.BASIC,
+                    onClick = { onModeSelected(CalculatorMode.BASIC) }
                 )
                 Spacer(modifier = Modifier.width(2.dp))
                 ModePillItem(
                     label = stringResource(R.string.mode_scientific),
-                    selected = false,
-                    onClick = {}
+                    selected = activeMode == CalculatorMode.PROFIT_MARGIN,
+                    onClick = { onModeSelected(CalculatorMode.PROFIT_MARGIN) }
                 )
                 Spacer(modifier = Modifier.width(2.dp))
                 ModePillItem(
