@@ -301,10 +301,12 @@ class CalculatorViewModel(
     fun onConfirmConcept() {
         _uiState.update { state ->
             val cleaned = state.conceptDraft.trim().takeIf { it.isNotEmpty() }
-            state.copy(
-                activeConceptLabel = cleaned,
-                isConceptInputVisible = false,
-                conceptDraft = cleaned.orEmpty()
+            recalculate(
+                state.copy(
+                    activeConceptLabel = cleaned,
+                    isConceptInputVisible = false,
+                    conceptDraft = cleaned.orEmpty()
+                )
             )
         }
     }
@@ -320,10 +322,12 @@ class CalculatorViewModel(
 
     fun onClearActiveConcept() {
         _uiState.update { state ->
-            state.copy(
-                activeConceptLabel = null,
-                isConceptInputVisible = false,
-                conceptDraft = ""
+            recalculate(
+                state.copy(
+                    activeConceptLabel = null,
+                    isConceptInputVisible = false,
+                    conceptDraft = ""
+                )
             )
         }
     }
@@ -551,7 +555,17 @@ class CalculatorViewModel(
         return when (val result = ExpressionEvaluator.evaluate(terms)) {
             is EvaluationResult.Success -> state.copy(liveResult = result.formatted, errorMessage = null)
             is EvaluationResult.Error -> state.copy(liveResult = result.message, errorMessage = result.message)
-            EvaluationResult.Empty -> state.copy(liveResult = "0", errorMessage = null)
+            EvaluationResult.Empty -> {
+                if (state.committedTerms.isNotEmpty()) {
+                    when (val fallback = ExpressionEvaluator.evaluate(state.committedTerms)) {
+                        is EvaluationResult.Success -> state.copy(liveResult = fallback.formatted, errorMessage = null)
+                        is EvaluationResult.Error -> state.copy(liveResult = fallback.message, errorMessage = fallback.message)
+                        EvaluationResult.Empty -> state.copy(liveResult = "0", errorMessage = null)
+                    }
+                } else {
+                    state.copy(liveResult = "0", errorMessage = null)
+                }
+            }
         }
     }
 

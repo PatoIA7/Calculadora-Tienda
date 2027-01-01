@@ -39,7 +39,6 @@ import com.patoia7.calculadoratienda.R
 import com.patoia7.calculadoratienda.ui.components.CalculatorTopBar
 import com.patoia7.calculadoratienda.ui.components.ConceptTagPill
 import com.patoia7.calculadoratienda.ui.components.DisplaySection
-import com.patoia7.calculadoratienda.ui.components.HistorySection
 import com.patoia7.calculadoratienda.ui.components.KeypadGrid
 import com.patoia7.calculadoratienda.ui.components.NameAccountDialog
 import com.patoia7.calculadoratienda.ui.components.SettingsDialog
@@ -98,8 +97,8 @@ fun CalculatorScreen(
                 .padding(innerPadding)
         ) {
             CalculatorTopBar(
-                isHistoryExpanded = state.isHistoryExpanded,
-                onToggleHistoryExpanded = viewModel::onToggleHistoryPanel,
+                isHistoryExpanded = false,
+                onToggleHistoryExpanded = viewModel::onOpenHistoryScreen,
                 onOpenHistory = viewModel::onOpenHistoryScreen,
                 onOpenSettings = viewModel::onOpenSettingsDialog
             )
@@ -163,14 +162,7 @@ fun CalculatorScreen(
                 }
             }
 
-            HistorySection(
-                history = state.history,
-                expandedHistoryId = state.expandedHistoryId,
-                onToggleEntry = viewModel::onToggleHistoryItem,
-                onReuseResult = viewModel::onReuseHistoryResult,
-                onDeleteEntry = viewModel::onDeleteHistoryEntry,
-                modifier = Modifier.weight(if (state.isHistoryExpanded) 1.8f else 1f)
-            )
+            Spacer(modifier = Modifier.weight(1f))
 
             Spacer(modifier = Modifier.height(10.dp))
 

@@ -66,4 +66,16 @@ class ExpressionEvaluatorTest {
         assertEquals("0.15", ExpressionEvaluator.applyPercent("15"))
         assertEquals("0.005", ExpressionEvaluator.applyPercent("0.5"))
     }
+
+    @Test
+    fun evaluatesLabeledStoreItems() {
+        val terms = listOf(
+            ExpressionTerm(operator = null, valueText = "1.15", label = "Pan"),
+            ExpressionTerm(operator = Operator.ADD, valueText = "0.75", label = "Churros"),
+            ExpressionTerm(operator = Operator.ADD, valueText = "2.50", label = "Sodas")
+        )
+        val result = ExpressionEvaluator.evaluate(terms)
+        assertTrue(result is EvaluationResult.Success)
+        assertEquals("4.4", (result as EvaluationResult.Success).formatted)
+    }
 }

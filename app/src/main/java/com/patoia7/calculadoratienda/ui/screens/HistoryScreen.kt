@@ -388,7 +388,7 @@ private fun HistoryCard(
             Text(
                 text = calc.resultText,
                 style = MaterialTheme.typography.headlineMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     fontSize = 24.sp,
                     lineHeight = 30.sp
                 ),

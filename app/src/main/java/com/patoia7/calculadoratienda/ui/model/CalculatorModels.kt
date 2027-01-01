@@ -69,17 +69,22 @@ data class CalculatorUiState(
         }
     /**
      * All terms currently visible in the active expression display,
-     * including the in-progress number entry if present.
+     * including the in-progress number entry if present and parseable.
      */
     val activeTerms: List<ExpressionTerm>
-        get() = if (currentInput.isNotEmpty()) {
-            committedTerms + ExpressionTerm(
-                operator = if (committedTerms.isEmpty()) null else pendingOperator,
-                valueText = currentInput,
-                label = activeConceptLabel
-            )
-        } else {
-            committedTerms
+        get() {
+            val hasParseableInput = currentInput.isNotEmpty() &&
+                currentInput != "." &&
+                currentInput != "-"
+            return if (hasParseableInput) {
+                committedTerms + ExpressionTerm(
+                    operator = if (committedTerms.isEmpty()) null else pendingOperator,
+                    valueText = currentInput,
+                    label = activeConceptLabel
+                )
+            } else {
+                committedTerms
+            }
         }
 
     /**
