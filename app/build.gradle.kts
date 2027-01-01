@@ -6,11 +6,11 @@ plugins {
 }
 
 android {
-    namespace = "com.patoia.calculadoratienda"
+    namespace = "com.patoia7.calculadoratienda"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.patoia.calculadoratienda"
+        applicationId = "com.patoia7.calculadoratienda"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
@@ -19,9 +19,33 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        create("release") {
+            val keystorePath = System.getenv("KEYSTORE_PATH")
+            val keystorePassword = System.getenv("KEYSTORE_PASSWORD")
+            val keyAliasValue = System.getenv("KEY_ALIAS")
+            val keyPasswordValue = System.getenv("KEY_PASSWORD")
+
+            if (!keystorePath.isNullOrBlank() &&
+                !keystorePassword.isNullOrBlank() &&
+                !keyAliasValue.isNullOrBlank() &&
+                !keyPasswordValue.isNullOrBlank()
+            ) {
+                storeFile = file(keystorePath)
+                storePassword = keystorePassword
+                keyAlias = keyAliasValue
+                keyPassword = keyPasswordValue
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            applicationIdSuffix = ".beta"
+        }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release").takeIf { it.storeFile?.exists() == true }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
