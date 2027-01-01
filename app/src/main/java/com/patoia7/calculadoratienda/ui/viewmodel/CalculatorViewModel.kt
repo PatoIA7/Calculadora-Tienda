@@ -36,70 +36,127 @@ class CalculatorViewModel(
         }
     }
 
-    fun onDigitPressed(digit: String) {
+    fun onCursorMoved(termIndex: Int, charOffset: Int) {
         _uiState.update { state ->
-            val baseState = if (state.justEvaluated) {
-                state.copy(
-                    committedTerms = emptyList(),
-                    pendingOperator = null,
-                    currentInput = "",
+            if (state.terms.isEmpty()) {
+                return@update state.copy(
+                    cursorTermIndex = 0,
+                    cursorCharOffset = 0,
                     justEvaluated = false,
-                    errorMessage = null,
-                    showNameAccountPill = false,
-                    lastSavedCalculationId = null,
-                    lastSavedCalculationTitle = null,
-                    isNameAccountDialogVisible = false,
-                    accountNameDraft = ""
-                )
-            } else {
-                state.copy(
-                    errorMessage = null,
                     showNameAccountPill = false
                 )
             }
+            val safeTermIndex = termIndex.coerceIn(0, state.terms.lastIndex)
+            val safeOffset = charOffset.coerceIn(0, state.terms[safeTermIndex].valueText.length)
+            state.copy(
+                cursorTermIndex = safeTermIndex,
+                cursorCharOffset = safeOffset,
+                justEvaluated = false,
+                errorMessage = null,
+                showNameAccountPill = false
+            )
+        }
+    }
 
-            val current = baseState.currentInput
-            val updated = when {
-                digit == "00" && current.isEmpty() -> "0"
-                digit == "00" && current == "0" -> "0"
-                current == "0" && digit != "." -> digit
-                else -> current + digit
+    fun onDigitPressed(digit: String) {
+        _uiState.update { state ->
+            val baseState = resetIfJustEvaluated(state)
+
+            if (baseState.terms.isEmpty()) {
+                val initial = if (digit == "00") "0" else digit
+                return@update recalculate(
+                    baseState.copy(
+                        terms = listOf(ExpressionTerm(operator = null, valueText = initial)),
+                        cursorTermIndex = 0,
+                        cursorCharOffset = initial.length
+                    )
+                )
             }
+
+            val idx = baseState.cursorTermIndex.coerceIn(0, baseState.terms.lastIndex)
+            val term = baseState.terms[idx]
+            val current = term.valueText
+            val offset = baseState.cursorCharOffset.coerceIn(0, current.length)
+
+            val (updated, newOffset) = when {
+                current == "0" && offset == 1 -> {
+                    val replacement = if (digit == "00") "0" else digit
+                    replacement to replacement.length
+                }
+                current.isEmpty() && digit == "00" -> {
+                    "0" to 1
+                }
+                current == "0" && offset == 0 && digit == "00" -> {
+                    return@update baseState
+                }
+                else -> {
+                    val inserted = current.substring(0, offset) + digit + current.substring(offset)
+                    inserted to (offset + digit.length)
+                }
+            }
+
             if (updated.length > 15) {
                 return@update baseState
             }
-            recalculate(baseState.copy(currentInput = updated))
+
+            val updatedTerms = baseState.terms.toMutableList().apply {
+                this[idx] = term.copy(valueText = updated)
+            }
+            recalculate(
+                baseState.copy(
+                    terms = updatedTerms,
+                    cursorTermIndex = idx,
+                    cursorCharOffset = newOffset
+                )
+            )
         }
     }
 
     fun onDecimalPressed() {
         _uiState.update { state ->
-            val baseState = if (state.justEvaluated) {
-                state.copy(
-                    committedTerms = emptyList(),
-                    pendingOperator = null,
-                    currentInput = "",
-                    justEvaluated = false,
-                    errorMessage = null,
-                    showNameAccountPill = false,
-                    lastSavedCalculationId = null,
-                    lastSavedCalculationTitle = null,
-                    isNameAccountDialogVisible = false,
-                    accountNameDraft = ""
-                )
-            } else {
-                state.copy(
-                    errorMessage = null,
-                    showNameAccountPill = false
+            val baseState = resetIfJustEvaluated(state)
+
+            if (baseState.terms.isEmpty()) {
+                return@update recalculate(
+                    baseState.copy(
+                        terms = listOf(ExpressionTerm(operator = null, valueText = "0.")),
+                        cursorTermIndex = 0,
+                        cursorCharOffset = 2
+                    )
                 )
             }
 
-            val current = baseState.currentInput
+            val idx = baseState.cursorTermIndex.coerceIn(0, baseState.terms.lastIndex)
+            val term = baseState.terms[idx]
+            val current = term.valueText
             if (current.contains(".")) {
                 return@update baseState
             }
-            val updated = if (current.isEmpty()) "0." else "$current."
-            recalculate(baseState.copy(currentInput = updated))
+
+            val offset = baseState.cursorCharOffset.coerceIn(0, current.length)
+            val (updated, newOffset) = when {
+                current.isEmpty() -> "0." to 2
+                offset == 0 -> "0.$current" to 2
+                else -> {
+                    val inserted = current.substring(0, offset) + "." + current.substring(offset)
+                    inserted to (offset + 1)
+                }
+            }
+
+            if (updated.length > 15) {
+                return@update baseState
+            }
+
+            val updatedTerms = baseState.terms.toMutableList().apply {
+                this[idx] = term.copy(valueText = updated)
+            }
+            recalculate(
+                baseState.copy(
+                    terms = updatedTerms,
+                    cursorTermIndex = idx,
+                    cursorCharOffset = newOffset
+                )
+            )
         }
     }
 
@@ -122,24 +179,80 @@ class CalculatorViewModel(
                 )
             }
 
-            val next = if (working.currentInput.isNotEmpty() && working.currentInput != ".") {
-                val term = ExpressionTerm(
-                    operator = if (working.committedTerms.isEmpty()) null else working.pendingOperator,
-                    valueText = normalizeNumberText(working.currentInput),
-                    label = working.activeConceptLabel?.trim()?.takeIf { it.isNotEmpty() }
-                )
-                working.copy(
-                    committedTerms = working.committedTerms + term,
-                    pendingOperator = operator,
-                    currentInput = "",
-                    activeConceptLabel = null,
-                    isConceptInputVisible = false,
-                    conceptDraft = ""
-                )
-            } else if (working.committedTerms.isNotEmpty()) {
-                working.copy(pendingOperator = operator)
-            } else {
-                working
+            if (working.terms.isEmpty()) {
+                return@update working
+            }
+
+            val idx = working.cursorTermIndex.coerceIn(0, working.terms.lastIndex)
+            val term = working.terms[idx]
+            val current = term.valueText
+            val offset = working.cursorCharOffset.coerceIn(0, current.length)
+            val mutableTerms = working.terms.toMutableList()
+
+            val next = when {
+                // Case A: Cursor sits inside an empty term with a preceding operator (e.g., 14+ -> 14-)
+                current.isEmpty() -> {
+                    if (term.operator != null) {
+                        mutableTerms[idx] = term.copy(operator = operator)
+                        working.copy(
+                            terms = mutableTerms,
+                            cursorTermIndex = idx,
+                            cursorCharOffset = 0
+                        )
+                    } else {
+                        working
+                    }
+                }
+                // Case B: Cursor is at the very start of a term after an operator (e.g., 14+|355 -> 14-|355)
+                offset == 0 -> {
+                    if (term.operator != null) {
+                        mutableTerms[idx] = term.copy(operator = operator)
+                        working.copy(
+                            terms = mutableTerms,
+                            cursorTermIndex = idx,
+                            cursorCharOffset = 0
+                        )
+                    } else {
+                        working
+                    }
+                }
+                // Case C: Cursor is at the end of a term -> append/insert a new term right after
+                offset == current.length -> {
+                    val normalizedCurrent = normalizeNumberText(current)
+                    mutableTerms[idx] = term.copy(valueText = normalizedCurrent)
+
+                    val nextIdx = idx + 1
+                    if (nextIdx < mutableTerms.size && mutableTerms[nextIdx].valueText.isEmpty()) {
+                        mutableTerms[nextIdx] = mutableTerms[nextIdx].copy(operator = operator)
+                    } else {
+                        mutableTerms.add(
+                            nextIdx,
+                            ExpressionTerm(operator = operator, valueText = "")
+                        )
+                    }
+                    working.copy(
+                        terms = mutableTerms,
+                        cursorTermIndex = nextIdx,
+                        cursorCharOffset = 0
+                    )
+                }
+                // Case D: Cursor is in the middle of a number (e.g., 3|55 -> 3+|55)
+                else -> {
+                    val leftPart = normalizeNumberText(current.substring(0, offset))
+                    val rightPart = current.substring(offset)
+                    mutableTerms[idx] = term.copy(valueText = leftPart)
+                    val newTerm = ExpressionTerm(
+                        operator = operator,
+                        valueText = rightPart,
+                        label = null
+                    )
+                    mutableTerms.add(idx + 1, newTerm)
+                    working.copy(
+                        terms = mutableTerms,
+                        cursorTermIndex = idx + 1,
+                        cursorCharOffset = 0
+                    )
+                }
             }
 
             recalculate(next)
@@ -148,11 +261,19 @@ class CalculatorViewModel(
 
     fun onPercentPressed() {
         _uiState.update { state ->
-            if (state.currentInput.isEmpty()) return@update state
-            val converted = ExpressionEvaluator.applyPercent(state.currentInput)
+            val idx = state.cursorTermIndex
+            val term = state.terms.getOrNull(idx) ?: return@update state
+            if (term.valueText.isEmpty()) return@update state
+
+            val converted = ExpressionEvaluator.applyPercent(term.valueText)
+            val updatedTerms = state.terms.toMutableList().apply {
+                this[idx] = term.copy(valueText = converted)
+            }
             recalculate(
                 state.copy(
-                    currentInput = converted,
+                    terms = updatedTerms,
+                    cursorTermIndex = idx,
+                    cursorCharOffset = converted.length,
                     justEvaluated = false,
                     errorMessage = null,
                     showNameAccountPill = false
@@ -164,73 +285,72 @@ class CalculatorViewModel(
     fun onBackspacePressed() {
         _uiState.update { state ->
             if (state.justEvaluated) {
-                return@update state.copy(
-                    committedTerms = emptyList(),
-                    pendingOperator = null,
-                    currentInput = "",
-                    activeConceptLabel = null,
-                    isConceptInputVisible = false,
-                    conceptDraft = "",
-                    liveResult = "0",
-                    errorMessage = null,
-                    justEvaluated = false,
-                    showNameAccountPill = false,
-                    lastSavedCalculationId = null,
-                    lastSavedCalculationTitle = null,
-                    isNameAccountDialogVisible = false,
-                    accountNameDraft = ""
-                )
+                return@update clearedState(state)
+            }
+            if (state.terms.isEmpty()) {
+                return@update state
             }
 
+            val idx = state.cursorTermIndex.coerceIn(0, state.terms.lastIndex)
+            val term = state.terms[idx]
+            val current = term.valueText
+            val offset = state.cursorCharOffset.coerceIn(0, current.length)
+            val mutableTerms = state.terms.toMutableList()
+
             val next = when {
-                state.currentInput.isNotEmpty() -> {
-                    state.copy(currentInput = state.currentInput.dropLast(1))
-                }
-                state.pendingOperator != null && state.committedTerms.isNotEmpty() -> {
-                    val last = state.committedTerms.last()
-                    val remaining = state.committedTerms.dropLast(1)
+                // Delete character immediately before cursor inside this term
+                offset > 0 && current.isNotEmpty() -> {
+                    val updated = current.substring(0, offset - 1) + current.substring(offset)
+                    val newOffset = offset - 1
+                    if (updated.isEmpty() && term.operator == null && term.label.isNullOrBlank() && mutableTerms.size == 1) {
+                        return@update clearedState(state)
+                    }
+                    mutableTerms[idx] = term.copy(valueText = updated)
                     state.copy(
-                        committedTerms = remaining,
-                        pendingOperator = last.operator,
-                        currentInput = last.valueText,
-                        activeConceptLabel = last.label
+                        terms = mutableTerms,
+                        cursorTermIndex = idx,
+                        cursorCharOffset = newOffset
                     )
                 }
-                state.committedTerms.isNotEmpty() -> {
-                    val last = state.committedTerms.last()
-                    val remaining = state.committedTerms.dropLast(1)
+                // Cursor is right after an operator: remove the operator and merge into previous term
+                offset == 0 && idx > 0 -> {
+                    val prev = mutableTerms[idx - 1]
+                    val mergedValue = (prev.valueText + current).take(15)
+                    val mergedLabel = prev.label?.takeIf { it.isNotBlank() } ?: term.label
+                    val newOffset = prev.valueText.length
+                    mutableTerms[idx - 1] = prev.copy(
+                        valueText = mergedValue,
+                        label = mergedLabel
+                    )
+                    mutableTerms.removeAt(idx)
                     state.copy(
-                        committedTerms = remaining,
-                        pendingOperator = last.operator,
-                        currentInput = last.valueText,
-                        activeConceptLabel = last.label
+                        terms = mutableTerms,
+                        cursorTermIndex = idx - 1,
+                        cursorCharOffset = newOffset.coerceAtMost(mergedValue.length)
+                    )
+                }
+                // Cursor at start of first term with an empty number and label
+                offset == 0 && idx == 0 && current.isEmpty() -> {
+                    if (mutableTerms.size == 1) {
+                        return@update clearedState(state)
+                    }
+                    mutableTerms.removeAt(0)
+                    mutableTerms[0] = mutableTerms[0].copy(operator = null)
+                    state.copy(
+                        terms = mutableTerms,
+                        cursorTermIndex = 0,
+                        cursorCharOffset = 0
                     )
                 }
                 else -> state
             }
+
             recalculate(next.copy(errorMessage = null, showNameAccountPill = false))
         }
     }
 
     fun onClearPressed() {
-        _uiState.update { state ->
-            state.copy(
-                committedTerms = emptyList(),
-                pendingOperator = null,
-                currentInput = "",
-                activeConceptLabel = null,
-                isConceptInputVisible = false,
-                conceptDraft = "",
-                liveResult = "0",
-                errorMessage = null,
-                justEvaluated = false,
-                showNameAccountPill = false,
-                lastSavedCalculationId = null,
-                lastSavedCalculationTitle = null,
-                isNameAccountDialogVisible = false,
-                accountNameDraft = ""
-            )
-        }
+        _uiState.update { state -> clearedState(state) }
     }
 
     fun onEqualsPressed() {
@@ -245,11 +365,11 @@ class CalculatorViewModel(
 
                 _uiState.update { state ->
                     state.copy(
-                        committedTerms = emptyList(),
-                        pendingOperator = null,
-                        currentInput = resultText,
-                        activeConceptLabel = null,
-                        isConceptInputVisible = false,
+                        terms = listOf(ExpressionTerm(operator = null, valueText = resultText)),
+                        cursorTermIndex = 0,
+                        cursorCharOffset = resultText.length,
+                        isConceptDialogVisible = false,
+                        editingConceptTermIndex = null,
                         conceptDraft = "",
                         liveResult = resultText,
                         errorMessage = null,
@@ -286,9 +406,27 @@ class CalculatorViewModel(
 
     fun onOpenConceptInput() {
         _uiState.update { state ->
+            val targetIdx = if (state.terms.isNotEmpty()) {
+                state.cursorTermIndex.coerceIn(0, state.terms.lastIndex)
+            } else {
+                null
+            }
             state.copy(
-                isConceptInputVisible = true,
-                conceptDraft = state.activeConceptLabel.orEmpty(),
+                isConceptDialogVisible = true,
+                editingConceptTermIndex = targetIdx,
+                conceptDraft = targetIdx?.let { state.terms.getOrNull(it)?.label.orEmpty() }.orEmpty(),
+                showNameAccountPill = false
+            )
+        }
+    }
+
+    fun onOpenConceptDialogForTerm(termIndex: Int) {
+        _uiState.update { state ->
+            if (termIndex !in state.terms.indices) return@update state
+            state.copy(
+                isConceptDialogVisible = true,
+                editingConceptTermIndex = termIndex,
+                conceptDraft = state.terms[termIndex].label.orEmpty(),
                 showNameAccountPill = false
             )
         }
@@ -301,33 +439,80 @@ class CalculatorViewModel(
     fun onConfirmConcept() {
         _uiState.update { state ->
             val cleaned = state.conceptDraft.trim().takeIf { it.isNotEmpty() }
-            recalculate(
+            val targetIdx = state.editingConceptTermIndex
+
+            val next = if (targetIdx != null && targetIdx in state.terms.indices) {
+                val mutableTerms = state.terms.toMutableList()
+                val target = mutableTerms[targetIdx]
+                if (cleaned == null && target.valueText.isEmpty() && target.operator == null && mutableTerms.size == 1) {
+                    mutableTerms.clear()
+                    state.copy(
+                        terms = mutableTerms,
+                        cursorTermIndex = 0,
+                        cursorCharOffset = 0
+                    )
+                } else {
+                    mutableTerms[targetIdx] = target.copy(label = cleaned)
+                    state.copy(terms = mutableTerms)
+                }
+            } else if (state.terms.isEmpty() && cleaned != null) {
                 state.copy(
-                    activeConceptLabel = cleaned,
-                    isConceptInputVisible = false,
-                    conceptDraft = cleaned.orEmpty()
+                    terms = listOf(ExpressionTerm(operator = null, valueText = "", label = cleaned)),
+                    cursorTermIndex = 0,
+                    cursorCharOffset = 0
+                )
+            } else {
+                state
+            }
+
+            recalculate(
+                next.copy(
+                    isConceptDialogVisible = false,
+                    editingConceptTermIndex = null,
+                    conceptDraft = ""
                 )
             )
         }
     }
 
-    fun onDismissConceptInput() {
+    fun onRemoveConceptFromDialog() {
         _uiState.update { state ->
-            state.copy(
-                isConceptInputVisible = false,
-                conceptDraft = state.activeConceptLabel.orEmpty()
+            val targetIdx = state.editingConceptTermIndex
+            val next = clearLabelAtIndex(state, targetIdx)
+            recalculate(
+                next.copy(
+                    isConceptDialogVisible = false,
+                    editingConceptTermIndex = null,
+                    conceptDraft = ""
+                )
             )
         }
     }
 
     fun onClearActiveConcept() {
         _uiState.update { state ->
+            val targetIdx = if (state.terms.isNotEmpty()) {
+                state.cursorTermIndex.coerceIn(0, state.terms.lastIndex)
+            } else {
+                null
+            }
+            val next = clearLabelAtIndex(state, targetIdx)
             recalculate(
-                state.copy(
-                    activeConceptLabel = null,
-                    isConceptInputVisible = false,
+                next.copy(
+                    isConceptDialogVisible = false,
+                    editingConceptTermIndex = null,
                     conceptDraft = ""
                 )
+            )
+        }
+    }
+
+    fun onDismissConceptDialog() {
+        _uiState.update { state ->
+            state.copy(
+                isConceptDialogVisible = false,
+                editingConceptTermIndex = null,
+                conceptDraft = ""
             )
         }
     }
@@ -412,40 +597,27 @@ class CalculatorViewModel(
     fun onLoadCalculation(entry: CalculationWithTerms) {
         val ordered = entry.orderedTerms
         _uiState.update { state ->
-            val nextState = if (ordered.isNotEmpty()) {
-                val terms = ordered.mapIndexed { index, term ->
+            val terms = if (ordered.isNotEmpty()) {
+                ordered.mapIndexed { index, term ->
                     ExpressionTerm(
                         operator = if (index == 0) null else Operator.fromSymbol(term.operatorSymbol),
                         valueText = term.valueText,
                         label = term.label?.trim()?.takeIf { it.isNotEmpty() }
                     )
                 }
-                val last = terms.last()
-                val preceding = terms.dropLast(1)
-                state.copy(
-                    committedTerms = preceding,
-                    pendingOperator = last.operator,
-                    currentInput = last.valueText,
-                    activeConceptLabel = last.label,
-                    isConceptInputVisible = false,
-                    conceptDraft = last.label.orEmpty(),
-                    justEvaluated = false,
-                    errorMessage = null,
-                    isHistoryScreenVisible = false,
-                    historySearchQuery = "",
-                    showNameAccountPill = false,
-                    lastSavedCalculationId = null,
-                    lastSavedCalculationTitle = null,
-                    isNameAccountDialogVisible = false,
-                    accountNameDraft = ""
-                )
             } else {
+                listOf(ExpressionTerm(operator = null, valueText = entry.calculation.resultText))
+            }
+            val lastIdx = terms.lastIndex
+            val lastLen = terms[lastIdx].valueText.length
+
+            recalculate(
                 state.copy(
-                    committedTerms = emptyList(),
-                    pendingOperator = null,
-                    currentInput = entry.calculation.resultText,
-                    activeConceptLabel = null,
-                    isConceptInputVisible = false,
+                    terms = terms,
+                    cursorTermIndex = lastIdx,
+                    cursorCharOffset = lastLen,
+                    isConceptDialogVisible = false,
+                    editingConceptTermIndex = null,
                     conceptDraft = "",
                     justEvaluated = false,
                     errorMessage = null,
@@ -457,20 +629,20 @@ class CalculatorViewModel(
                     isNameAccountDialogVisible = false,
                     accountNameDraft = ""
                 )
-            }
-            recalculate(nextState)
+            )
         }
     }
 
     fun onReuseHistoryResult(entry: CalculationWithTerms) {
+        val resultText = entry.calculation.resultText
         _uiState.update { state ->
             recalculate(
                 state.copy(
-                    committedTerms = emptyList(),
-                    pendingOperator = null,
-                    currentInput = entry.calculation.resultText,
-                    activeConceptLabel = null,
-                    isConceptInputVisible = false,
+                    terms = listOf(ExpressionTerm(operator = null, valueText = resultText)),
+                    cursorTermIndex = 0,
+                    cursorCharOffset = resultText.length,
+                    isConceptDialogVisible = false,
+                    editingConceptTermIndex = null,
                     conceptDraft = "",
                     justEvaluated = false,
                     errorMessage = null,
@@ -520,24 +692,85 @@ class CalculatorViewModel(
         _uiState.update { it.copy(themeMode = mode) }
     }
 
-    private fun buildFinalTerms(state: CalculatorUiState): List<ExpressionTerm> {
-        val terms = state.committedTerms.toMutableList()
-        if (state.currentInput.isNotEmpty() && state.currentInput != ".") {
-            terms.add(
-                ExpressionTerm(
-                    operator = if (terms.isEmpty()) null else state.pendingOperator,
-                    valueText = normalizeNumberText(state.currentInput),
-                    label = state.activeConceptLabel?.trim()?.takeIf { it.isNotEmpty() }
-                )
+    private fun resetIfJustEvaluated(state: CalculatorUiState): CalculatorUiState {
+        return if (state.justEvaluated) {
+            state.copy(
+                terms = emptyList(),
+                cursorTermIndex = 0,
+                cursorCharOffset = 0,
+                justEvaluated = false,
+                errorMessage = null,
+                showNameAccountPill = false,
+                lastSavedCalculationId = null,
+                lastSavedCalculationTitle = null,
+                isNameAccountDialogVisible = false,
+                accountNameDraft = ""
+            )
+        } else {
+            state.copy(
+                errorMessage = null,
+                showNameAccountPill = false
             )
         }
-        return terms
+    }
+
+    private fun clearedState(state: CalculatorUiState): CalculatorUiState {
+        return state.copy(
+            terms = emptyList(),
+            cursorTermIndex = 0,
+            cursorCharOffset = 0,
+            isConceptDialogVisible = false,
+            editingConceptTermIndex = null,
+            conceptDraft = "",
+            liveResult = "0",
+            errorMessage = null,
+            justEvaluated = false,
+            showNameAccountPill = false,
+            lastSavedCalculationId = null,
+            lastSavedCalculationTitle = null,
+            isNameAccountDialogVisible = false,
+            accountNameDraft = ""
+        )
+    }
+
+    private fun clearLabelAtIndex(state: CalculatorUiState, targetIdx: Int?): CalculatorUiState {
+        if (targetIdx == null || targetIdx !in state.terms.indices) return state
+        val mutableTerms = state.terms.toMutableList()
+        val target = mutableTerms[targetIdx]
+        return if (target.valueText.isEmpty() && target.operator == null && mutableTerms.size == 1) {
+            state.copy(
+                terms = emptyList(),
+                cursorTermIndex = 0,
+                cursorCharOffset = 0
+            )
+        } else {
+            mutableTerms[targetIdx] = target.copy(label = null)
+            state.copy(terms = mutableTerms)
+        }
+    }
+
+    private fun buildFinalTerms(state: CalculatorUiState): List<ExpressionTerm> {
+        val result = mutableListOf<ExpressionTerm>()
+        state.terms.forEach { term ->
+            if (term.valueText.isNotEmpty() && term.valueText != "." && term.valueText != "-") {
+                result.add(
+                    ExpressionTerm(
+                        operator = if (result.isEmpty()) null else (term.operator ?: Operator.ADD),
+                        valueText = normalizeNumberText(term.valueText),
+                        label = term.label?.trim()?.takeIf { it.isNotEmpty() }
+                    )
+                )
+            }
+        }
+        return result
     }
 
     private fun buildExpressionString(terms: List<ExpressionTerm>): String {
         return buildString {
-            terms.forEach { term ->
-                term.operator?.let { append(it.symbol) }
+            terms.forEachIndexed { index, term ->
+                if (index > 0) {
+                    term.operator?.let { append(it.symbol) }
+                }
                 append(term.valueText)
             }
         }
@@ -548,24 +781,18 @@ class CalculatorViewModel(
     }
 
     private fun recalculate(state: CalculatorUiState): CalculatorUiState {
-        val terms = state.activeTerms
-        if (terms.isEmpty()) {
+        val evaluable = state.activeTerms.mapIndexed { index, term ->
+            term.copy(
+                operator = if (index == 0) null else (term.operator ?: Operator.ADD)
+            )
+        }
+        if (evaluable.isEmpty()) {
             return state.copy(liveResult = "0", errorMessage = null)
         }
-        return when (val result = ExpressionEvaluator.evaluate(terms)) {
+        return when (val result = ExpressionEvaluator.evaluate(evaluable)) {
             is EvaluationResult.Success -> state.copy(liveResult = result.formatted, errorMessage = null)
             is EvaluationResult.Error -> state.copy(liveResult = result.message, errorMessage = result.message)
-            EvaluationResult.Empty -> {
-                if (state.committedTerms.isNotEmpty()) {
-                    when (val fallback = ExpressionEvaluator.evaluate(state.committedTerms)) {
-                        is EvaluationResult.Success -> state.copy(liveResult = fallback.formatted, errorMessage = null)
-                        is EvaluationResult.Error -> state.copy(liveResult = fallback.message, errorMessage = fallback.message)
-                        EvaluationResult.Empty -> state.copy(liveResult = "0", errorMessage = null)
-                    }
-                } else {
-                    state.copy(liveResult = "0", errorMessage = null)
-                }
-            }
+            EvaluationResult.Empty -> state.copy(liveResult = "0", errorMessage = null)
         }
     }
 

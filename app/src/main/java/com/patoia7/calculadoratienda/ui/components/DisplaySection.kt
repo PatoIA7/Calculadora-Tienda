@@ -1,7 +1,16 @@
 package com.patoia7.calculadoratienda.ui.components
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,18 +19,29 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -34,18 +54,115 @@ import com.patoia7.calculadoratienda.ui.model.ExpressionTerm
 @Composable
 fun DisplaySection(
     state: CalculatorUiState,
+    onCursorMoved: (termIndex: Int, charOffset: Int) -> Unit,
+    onEditConceptForTerm: (termIndex: Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val scrollState = rememberScrollState()
+    val isCursorAtEnd = state.terms.isNotEmpty() &&
+        state.cursorTermIndex == state.terms.lastIndex &&
+        state.cursorCharOffset >= (state.terms.lastOrNull()?.valueText?.length ?: 0)
+
+    LaunchedEffect(state.terms.size, state.inlineExpression.length) {
+        if (isCursorAtEnd || state.justEvaluated) {
+            scrollState.animateScrollTo(scrollState.maxValue)
+        }
+    }
+
+    val cursorAlpha = key(state.cursorTermIndex, state.cursorCharOffset, state.inlineExpression) {
+        val infiniteTransition = rememberInfiniteTransition(label = "cursor_blink")
+        val alpha by infiniteTransition.animateFloat(
+            initialValue = 1f,
+            targetValue = 0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 550, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "cursor_alpha"
+        )
+        alpha
+    }
+
+    val expressionFontSize = when {
+        state.inlineExpression.length <= 12 -> 38.sp
+        state.inlineExpression.length <= 18 -> 32.sp
+        else -> 28.sp
+    }
+
+    val showCursor = !state.justEvaluated && !state.isConceptDialogVisible
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.End
     ) {
-        if (state.showReceiptLayout) {
-            ReceiptActiveDisplay(state = state)
-        } else {
-            InlineActiveDisplay(state = state)
+        // Unified horizontal expression row with optional concept labels stacked directly above each number
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 74.dp),
+            contentAlignment = Alignment.BottomEnd
+        ) {
+            if (state.terms.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    contentAlignment = Alignment.CenterEnd
+                ) {
+                    if (showCursor) {
+                        BlinkingCursorBar(
+                            alpha = cursorAlpha,
+                            heightDp = 34
+                        )
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .horizontalScroll(scrollState)
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    state.terms.forEachIndexed { index, term ->
+                        val isCursorInThisTerm = state.cursorTermIndex == index
+
+                        if (index > 0 && term.operator != null) {
+                            Text(
+                                text = term.operator.symbol,
+                                style = MaterialTheme.typography.displaySmall.copy(
+                                    fontSize = expressionFontSize,
+                                    fontWeight = FontWeight.Normal,
+                                    lineHeight = (expressionFontSize.value + 6).sp
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = { onCursorMoved(index, 0) }
+                                    )
+                                    .padding(horizontal = 2.dp)
+                            )
+                        }
+
+                        TermWithTopLabel(
+                            term = term,
+                            termIndex = index,
+                            isCursorInThisTerm = isCursorInThisTerm,
+                            showCursor = showCursor && isCursorInThisTerm,
+                            cursorCharOffset = state.cursorCharOffset,
+                            cursorAlpha = cursorAlpha,
+                            expressionFontSize = expressionFontSize.value,
+                            onCursorTap = onCursorMoved,
+                            onLabelTap = onEditConceptForTerm
+                        )
+                    }
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(6.dp))
@@ -77,131 +194,161 @@ fun DisplaySection(
 }
 
 @Composable
-private fun InlineActiveDisplay(state: CalculatorUiState) {
-    val scrollState = rememberScrollState()
-    val expression = state.inlineExpression
+private fun TermWithTopLabel(
+    term: ExpressionTerm,
+    termIndex: Int,
+    isCursorInThisTerm: Boolean,
+    showCursor: Boolean,
+    cursorCharOffset: Int,
+    cursorAlpha: Float,
+    expressionFontSize: Float,
+    onCursorTap: (termIndex: Int, charOffset: Int) -> Unit,
+    onLabelTap: (termIndex: Int) -> Unit
+) {
+    val labelText = term.label?.trim()?.takeIf { it.isNotEmpty() }
+    val numberStyle = MaterialTheme.typography.displaySmall.copy(
+        fontSize = expressionFontSize.sp,
+        fontWeight = FontWeight.Normal,
+        lineHeight = (expressionFontSize + 6f).sp
+    )
+    val cursorColor = MaterialTheme.colorScheme.primary
 
-    LaunchedEffect(expression) {
-        scrollState.animateScrollTo(scrollState.maxValue)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.padding(horizontal = 1.dp)
+    ) {
+        // Top label slot aligned directly above the numeric term
+        Box(
+            modifier = Modifier
+                .heightIn(min = 22.dp)
+                .widthIn(min = 28.dp, max = 104.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = { onLabelTap(termIndex) }
+                )
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            when {
+                labelText != null -> {
+                    Text(
+                        text = labelText,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 11.sp,
+                            fontWeight = if (isCursorInThisTerm) FontWeight.SemiBold else FontWeight.Medium,
+                            lineHeight = 14.sp
+                        ),
+                        color = if (isCursorInThisTerm) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center
+                    )
+                }
+                isCursorInThisTerm -> {
+                    Text(
+                        text = stringResource(R.string.tap_label_hint),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Normal,
+                            lineHeight = 14.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                        maxLines = 1,
+                        textAlign = TextAlign.Center
+                    )
+                }
+                else -> {
+                    Spacer(modifier = Modifier.height(14.dp))
+                }
+            }
+        }
+
+        // Number slot with tap-to-place cursor and non-shifting vertical cursor bar
+        if (term.valueText.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .widthIn(min = 14.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { onCursorTap(termIndex, 0) }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = " ",
+                    style = numberStyle,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                if (showCursor) {
+                    BlinkingCursorBar(
+                        alpha = cursorAlpha,
+                        heightDp = 30
+                    )
+                }
+            }
+        } else {
+            var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+            val safeOffset = cursorCharOffset.coerceIn(0, term.valueText.length)
+
+            Text(
+                text = term.valueText,
+                style = numberStyle,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                softWrap = false,
+                onTextLayout = { textLayoutResult = it },
+                modifier = Modifier
+                    .pointerInput(termIndex, term.valueText) {
+                        detectTapGestures { tapOffset ->
+                            val layout = textLayoutResult ?: return@detectTapGestures
+                            val charIndex = layout.getOffsetForPosition(tapOffset)
+                                .coerceIn(0, term.valueText.length)
+                            onCursorTap(termIndex, charIndex)
+                        }
+                    }
+                    .drawWithContent {
+                        drawContent()
+                        if (showCursor) {
+                            val layout = textLayoutResult
+                            if (layout != null) {
+                                val cursorRect = layout.getCursorRect(safeOffset)
+                                val barWidth = 2.5.dp.toPx()
+                                val barHeight = cursorRect.height * 0.86f
+                                val topY = cursorRect.top + (cursorRect.height - barHeight) / 2f
+                                val x = (cursorRect.left - barWidth / 2f)
+                                    .coerceIn(0f, (size.width - barWidth).coerceAtLeast(0f))
+                                drawRoundRect(
+                                    color = cursorColor.copy(alpha = cursorAlpha),
+                                    topLeft = Offset(x, topY),
+                                    size = Size(barWidth, barHeight),
+                                    cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f)
+                                )
+                            }
+                        }
+                    }
+            )
+        }
     }
+}
 
+@Composable
+private fun BlinkingCursorBar(
+    alpha: Float,
+    heightDp: Int
+) {
     Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 46.dp),
-        contentAlignment = Alignment.CenterEnd
-    ) {
-        Row(
-            modifier = Modifier.horizontalScroll(scrollState),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = expression,
-                style = MaterialTheme.typography.displaySmall.copy(
-                    fontSize = if (expression.length > 16) 28.sp else 32.sp,
-                    fontWeight = FontWeight.Normal
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                textAlign = TextAlign.End
-            )
-        }
-    }
-}
-
-@Composable
-private fun ReceiptActiveDisplay(state: CalculatorUiState) {
-    val verticalScroll = rememberScrollState()
-    val terms = state.committedTerms
-    val hasPendingDraftRow = state.currentInput.isNotEmpty() ||
-        !state.activeConceptLabel.isNullOrBlank() ||
-        state.pendingOperator != null
-
-    LaunchedEffect(terms.size, state.currentInput, state.activeConceptLabel) {
-        verticalScroll.animateScrollTo(verticalScroll.maxValue)
-    }
-
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 176.dp)
-                .verticalScroll(verticalScroll)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            terms.forEach { term ->
-                ReceiptRow(term = term, isActiveDraft = false)
-            }
-
-            if (hasPendingDraftRow) {
-                val pendingTerm = ExpressionTerm(
-                    operator = if (terms.isEmpty()) null else state.pendingOperator,
-                    valueText = state.currentInput.ifEmpty { "…" },
-                    label = state.activeConceptLabel
-                )
-                ReceiptRow(term = pendingTerm, isActiveDraft = true)
-            }
-
-            HorizontalDivider(
-                modifier = Modifier.padding(top = 4.dp),
-                color = MaterialTheme.colorScheme.outlineVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun ReceiptRow(
-    term: ExpressionTerm,
-    isActiveDraft: Boolean
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        val labelText = term.label?.takeIf { it.isNotBlank() }
-            ?: stringResource(R.string.no_concept_label)
-
-        Text(
-            text = labelText,
-            style = MaterialTheme.typography.bodyLarge.copy(
-                fontWeight = if (term.hasLabel) FontWeight.Medium else FontWeight.Normal
-            ),
-            color = when {
-                isActiveDraft && term.hasLabel -> MaterialTheme.colorScheme.primary
-                term.hasLabel -> MaterialTheme.colorScheme.onSurface
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .weight(1f)
-                .padding(end = 12.dp)
-        )
-
-        val formattedValue = if (term.operator != null) {
-            "${term.operator.symbol}${term.valueText}"
-        } else {
-            term.valueText
-        }
-
-        Text(
-            text = formattedValue,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontWeight = if (isActiveDraft) FontWeight.SemiBold else FontWeight.Normal
-            ),
-            color = if (isActiveDraft) {
-                MaterialTheme.colorScheme.onBackground
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            textAlign = TextAlign.End
-        )
-    }
+            .width(2.5.dp)
+            .height(heightDp.dp)
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = alpha))
+    )
 }

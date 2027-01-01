@@ -38,4 +38,9 @@
     <string name="cd_back">Volver</string>
     <string name="cd_clear_search">Limpiar búsqueda</string>
     <string name="cd_clear_history">Borrar historial</string>
+    <string name="add_concept_dialog_title">Agregar concepto</string>
+    <string name="edit_concept_dialog_title">Editar concepto</string>
+    <string name="concept_for_amount">Para el monto: %1$s</string>
+    <string name="remove_concept">Quitar</string>
+    <string name="tap_label_hint">+</string>
 </resources>

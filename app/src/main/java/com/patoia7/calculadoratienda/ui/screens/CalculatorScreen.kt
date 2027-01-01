@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.patoia7.calculadoratienda.R
 import com.patoia7.calculadoratienda.ui.components.CalculatorTopBar
+import com.patoia7.calculadoratienda.ui.components.ConceptLabelDialog
 import com.patoia7.calculadoratienda.ui.components.ConceptTagPill
 import com.patoia7.calculadoratienda.ui.components.DisplaySection
 import com.patoia7.calculadoratienda.ui.components.KeypadGrid
@@ -79,6 +80,18 @@ fun CalculatorScreen(
             onDraftChanged = viewModel::onAccountNameDraftChanged,
             onConfirm = viewModel::onConfirmAccountName,
             onDismiss = viewModel::onDismissNameAccountDialog
+        )
+    }
+
+    if (state.isConceptDialogVisible) {
+        ConceptLabelDialog(
+            draft = state.conceptDraft,
+            valueText = state.editingConceptValueText,
+            hasExistingLabel = state.editingConceptHasExistingLabel,
+            onDraftChanged = viewModel::onConceptDraftChanged,
+            onConfirm = viewModel::onConfirmConcept,
+            onRemove = viewModel::onRemoveConceptFromDialog,
+            onDismiss = viewModel::onDismissConceptDialog
         )
     }
 
@@ -166,18 +179,17 @@ fun CalculatorScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            DisplaySection(state = state)
+            DisplaySection(
+                state = state,
+                onCursorMoved = viewModel::onCursorMoved,
+                onEditConceptForTerm = viewModel::onOpenConceptDialogForTerm
+            )
 
             Spacer(modifier = Modifier.height(10.dp))
 
             ConceptTagPill(
                 activeConceptLabel = state.activeConceptLabel,
-                isConceptInputVisible = state.isConceptInputVisible,
-                conceptDraft = state.conceptDraft,
                 onOpenConceptInput = viewModel::onOpenConceptInput,
-                onDraftChanged = viewModel::onConceptDraftChanged,
-                onConfirmConcept = viewModel::onConfirmConcept,
-                onDismissConceptInput = viewModel::onDismissConceptInput,
                 onClearActiveConcept = viewModel::onClearActiveConcept
             )
 

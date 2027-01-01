@@ -26,11 +26,11 @@ data class ExpressionTerm(
 }
 
 data class CalculatorUiState(
-    val committedTerms: List<ExpressionTerm> = emptyList(),
-    val pendingOperator: Operator? = null,
-    val currentInput: String = "",
-    val activeConceptLabel: String? = null,
-    val isConceptInputVisible: Boolean = false,
+    val terms: List<ExpressionTerm> = emptyList(),
+    val cursorTermIndex: Int = 0,
+    val cursorCharOffset: Int = 0,
+    val isConceptDialogVisible: Boolean = false,
+    val editingConceptTermIndex: Int? = null,
     val conceptDraft: String = "",
     val liveResult: String = "0",
     val errorMessage: String? = null,
@@ -67,42 +67,48 @@ data class CalculatorUiState(
                     }
             }
         }
-    /**
-     * All terms currently visible in the active expression display,
-     * including the in-progress number entry if present and parseable.
-     */
-    val activeTerms: List<ExpressionTerm>
-        get() {
-            val hasParseableInput = currentInput.isNotEmpty() &&
-                currentInput != "." &&
-                currentInput != "-"
-            return if (hasParseableInput) {
-                committedTerms + ExpressionTerm(
-                    operator = if (committedTerms.isEmpty()) null else pendingOperator,
-                    valueText = currentInput,
-                    label = activeConceptLabel
-                )
-            } else {
-                committedTerms
-            }
-        }
 
     /**
-     * Adaptive display trigger: switches to receipt mode as soon as any term
-     * (or the active pre-entry tag) has a non-blank label.
+     * The term where the editing cursor is currently positioned, if any.
      */
-    val showReceiptLayout: Boolean
-        get() = committedTerms.any { it.hasLabel } || !activeConceptLabel.isNullOrBlank()
+    val activeTerm: ExpressionTerm?
+        get() = terms.getOrNull(cursorTermIndex)
+
+    /**
+     * The concept label belonging to the term currently containing the cursor.
+     */
+    val activeConceptLabel: String?
+        get() = activeTerm?.label?.trim()?.takeIf { it.isNotEmpty() }
+
+    /**
+     * All parseable terms in the active expression for live evaluation.
+     */
+    val activeTerms: List<ExpressionTerm>
+        get() = terms.filter { term ->
+            term.valueText.isNotEmpty() &&
+                term.valueText != "." &&
+                term.valueText != "-"
+        }
+
+    val editingConceptHasExistingLabel: Boolean
+        get() {
+            val idx = editingConceptTermIndex ?: return false
+            return !terms.getOrNull(idx)?.label.isNullOrBlank()
+        }
+
+    val editingConceptValueText: String?
+        get() {
+            val idx = editingConceptTermIndex ?: return null
+            return terms.getOrNull(idx)?.valueText?.takeIf { it.isNotEmpty() }
+        }
 
     val inlineExpression: String
         get() = buildString {
-            committedTerms.forEach { term ->
-                term.operator?.let { append(it.symbol) }
+            terms.forEachIndexed { index, term ->
+                if (index > 0) {
+                    term.operator?.let { append(it.symbol) }
+                }
                 append(term.valueText)
             }
-            if (committedTerms.isNotEmpty() && pendingOperator != null) {
-                append(pendingOperator.symbol)
-            }
-            append(currentInput)
         }
 }
